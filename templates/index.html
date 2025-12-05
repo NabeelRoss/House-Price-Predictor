@@ -1,0 +1,119 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="card">
+  <h2>Enter Features</h2>
+
+  {% if best_name %}
+    <p class="muted">
+      Current best model: <strong>{{ best_name }}</strong> |
+      MAE: {{ metrics.mae | round(3) }} | R²: {{ metrics.r2 | round(3) }}
+    </p>
+  {% else %}
+    <p class="warn">
+      Model not trained yet. Run <code>python train.py</code>.
+    </p>
+  {% endif %}
+
+  <form id="predForm">
+    <div class="grid">
+      <!-- Median Income -->
+      <label title="Median income in the block group (in $10,000s)">
+        <span>Median Income: <output id="MedInc_val">0</output></span>
+        <input type="range" name="MedInc" min="0" max="15" step="0.1" value="0"
+               oninput="document.getElementById('MedInc_val').textContent=this.value" />
+      </label>
+
+      <!-- Median House Age -->
+      <label title="Median house age in the block group">
+        <span>Median House Age: <output id="HouseAge_val">0</output></span>
+        <input type="range" name="HouseAge" min="1" max="60" step="1" value="20"
+               oninput="document.getElementById('HouseAge_val').textContent=this.value" />
+      </label>
+
+      <!-- Average Rooms -->
+      <label title="Average number of rooms per household">
+        <span>Average Number of Rooms per Household: <output id="AveRooms_val">0</output></span>
+        <input type="range" name="AveRooms" min="1" max="10" step="0.1" value="5"
+               oninput="document.getElementById('AveRooms_val').textContent=this.value" />
+      </label>
+
+      <!-- Average Bedrooms -->
+      <label title="Average number of bedrooms per household">
+        <span>Average Number of Bedrooms per Household: <output id="AveBedrms_val">0</output></span>
+        <input type="range" name="AveBedrms" min="0" max="5" step="0.1" value="1"
+               oninput="document.getElementById('AveBedrms_val').textContent=this.value" />
+      </label>
+
+      <!-- Population -->
+      <label title="Population of the block group">
+        <span>Population: <output id="Population_val">0</output></span>
+        <input type="range" name="Population" min="1" max="5000" step="10" value="1000"
+               oninput="document.getElementById('Population_val').textContent=this.value" />
+      </label>
+
+      <!-- Average Occupancy -->
+      <label title="Average number of households per block group">
+        <span>Average Occupancy (Households per Block Group): <output id="AveOccup_val">0</output></span>
+        <input type="range" name="AveOccup" min="1" max="10" step="0.1" value="3"
+               oninput="document.getElementById('AveOccup_val').textContent=this.value" />
+      </label>
+
+      <!-- Latitude -->
+      <label title="Latitude of the block group">
+        <span>Latitude: <output id="Latitude_val">0</output></span>
+        <input type="range" name="Latitude" min="32" max="42" step="0.01" value="36"
+               oninput="document.getElementById('Latitude_val').textContent=this.value" />
+      </label>
+
+      <!-- Longitude -->
+      <label title="Longitude of the block group">
+        <span>Longitude: <output id="Longitude_val">0</output></span>
+        <input type="range" name="Longitude" min="-125" max="-114" step="0.01" value="-120"
+               oninput="document.getElementById('Longitude_val').textContent=this.value" />
+      </label>
+    </div>
+
+    <button type="submit">Predict Price</button>
+  </form>
+
+  <div id="result" class="result hidden"></div>
+
+  <!-- Button for visualizations -->
+  <div class="button-group" style="margin-top: 1.5rem; display:flex; gap: 1rem; justify-content:center;">
+    <button type="button" id="showVisuals">📊 Show Visualizations</button>
+  </div>
+
+  <!-- Container where visualizations will be loaded -->
+<div id="graphs" style="margin-top: 2rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.5rem;"></div>
+
+</section>
+
+<script>
+  const form = document.getElementById('predForm');
+  const result = document.getElementById('result');
+  const showVisualsBtn = document.getElementById('showVisuals');
+  const graphsDiv = document.getElementById('graphs');
+
+  // Inline prediction
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(form);
+    const res = await fetch('/predict', { method: 'POST', body: fd });
+    const data = await res.json();
+
+    result.classList.remove('hidden');
+    result.innerHTML = `
+      <strong>Estimated Price:</strong> $${data.pred_dollars.toLocaleString()}<br>
+      <small>(${data.pred_100k} × $100,000)</small>
+    `;
+  });
+
+  // Load visualizations inline
+  showVisualsBtn.addEventListener('click', async () => {
+    const res = await fetch('/visualize');
+    const html = await res.text();
+    graphsDiv.innerHTML = html;
+    graphsDiv.scrollIntoView({ behavior: 'smooth' });
+  });
+</script>
+{% endblock %}
